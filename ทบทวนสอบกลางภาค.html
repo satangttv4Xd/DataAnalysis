@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ทบทวนก่อนสอบกลางภาค — หลักการวิทยาการข้อมูล</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+  :root{
+    --bg: #0d1117;
+    --bg-panel: #131a24;
+    --bg-card: #161d29;
+    --line: #26313f;
+    --ink: #dbe4ef;
+    --ink-dim: #8b98a9;
+    --ink-faint: #5b6779;
+    --accent: #3ddc97;      /* terminal green — matches "risk/status ok" */
+    --accent-dim: #1f6b4c;
+    --warn: #e8a33d;        /* medium risk amber */
+    --crit: #e2495a;        /* critical risk red */
+    --ddos: #5b8def;        /* blue for a data-type accent */
+    --radius: 10px;
+    font-size: 16px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background: var(--bg);
+    color: var(--ink);
+    font-family:'IBM Plex Sans Thai','IBM Plex Mono',sans-serif;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{ background: var(--accent-dim); color:#fff; }
+
+  .mono{font-family:'IBM Plex Mono',monospace;}
+
+  /* ---------- top bar ---------- */
+  .topbar{
+    position:sticky; top:0; z-index:50;
+    display:flex; align-items:center; gap:14px;
+    padding:10px 20px;
+    background: rgba(13,17,23,0.92);
+    backdrop-filter: blur(8px);
+    border-bottom:1px solid var(--line);
+  }
+  .topbar .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);flex:none;}
+  .topbar .title{font-weight:600; font-size:0.95rem; letter-spacing:0.02em;}
+  .topbar .sub{color:var(--ink-faint); font-size:0.78rem; font-family:'IBM Plex Mono',monospace;}
+  .topbar nav{margin-left:auto; display:flex; gap:4px; flex-wrap:wrap;}
+  .topbar nav button{
+    background:transparent; border:1px solid transparent; color:var(--ink-dim);
+    font-family:inherit; font-size:0.82rem; padding:6px 12px; border-radius:7px; cursor:pointer;
+    transition:.15s;
+  }
+  .topbar nav button:hover{ color:var(--ink); border-color:var(--line);}
+  .topbar nav button.active{ color:var(--bg); background:var(--accent); font-weight:600;}
+
+  /* ---------- layout ---------- */
+  .wrap{max-width:980px; margin:0 auto; padding:28px 20px 90px;}
+  .view{display:none;}
+  .view.active{display:block; animation:fade .35s ease;}
+  @keyframes fade{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:none;}}
+
+  /* ---------- hero ---------- */
+  .hero{
+    border:1px solid var(--line); border-radius:var(--radius);
+    background:
+      radial-gradient(600px 200px at 90% -20%, rgba(61,220,151,0.10), transparent 60%),
+      var(--bg-panel);
+    padding:26px 24px; margin-bottom:22px;
+  }
+  .hero .eyebrow{
+    font-family:'IBM Plex Mono',monospace; font-size:0.72rem; letter-spacing:0.12em;
+    color:var(--accent); text-transform:uppercase; margin-bottom:10px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .hero .eyebrow::before{content:"▮"; font-size:0.7rem;}
+  .hero h1{font-size:1.5rem; margin:0 0 8px; font-weight:700; line-height:1.35;}
+  .hero p{color:var(--ink-dim); margin:0; font-size:0.92rem; max-width:640px;}
+  .hero .countdown{
+    margin-top:16px; display:flex; gap:18px; flex-wrap:wrap;
+  }
+  .cd-item{
+    font-family:'IBM Plex Mono',monospace;
+    background:var(--bg-card); border:1px solid var(--line); border-radius:8px;
+    padding:8px 14px; font-size:0.8rem; color:var(--ink-dim);
+  }
+  .cd-item b{color:var(--ink); font-size:1rem; display:block; font-weight:600;}
+
+  /* ---------- section headers ---------- */
+  .sec-title{
+    display:flex; align-items:baseline; gap:10px; margin:32px 0 14px;
+  }
+  .sec-title .tag{
+    font-family:'IBM Plex Mono',monospace; font-size:0.7rem; color:var(--accent);
+    border:1px solid var(--accent-dim); background:rgba(61,220,151,0.08);
+    padding:2px 8px; border-radius:5px; letter-spacing:0.05em;
+  }
+  .sec-title h2{font-size:1.15rem; margin:0; font-weight:600;}
+  .sec-title:first-child{margin-top:0;}
+
+  /* ---------- cards / accordion ---------- */
+  .card{
+    border:1px solid var(--line); background:var(--bg-card); border-radius:var(--radius);
+    margin-bottom:10px; overflow:hidden;
+  }
+  .card-head{
+    display:flex; align-items:center; gap:12px; padding:14px 16px; cursor:pointer;
+    user-select:none;
+  }
+  .card-head:hover{background:rgba(255,255,255,0.02);}
+  .card-head .idx{
+    font-family:'IBM Plex Mono',monospace; color:var(--ink-faint); font-size:0.78rem; flex:none; width:28px;
+  }
+  .card-head .ctitle{font-weight:600; font-size:0.94rem; flex:1;}
+  .card-head .chev{color:var(--ink-faint); transition:transform .2s; flex:none;}
+  .card.open .chev{transform:rotate(90deg); color:var(--accent);}
+  .card-body{
+    max-height:0; overflow:hidden; transition:max-height .28s ease;
+    padding:0 16px;
+  }
+  .card.open .card-body{padding:0 16px 16px;}
+  .card-body-inner{ color:var(--ink-dim); font-size:0.9rem; }
+  .card-body-inner p{margin:0 0 10px;}
+  .card-body-inner ul{margin:0 0 10px; padding-left:20px;}
+  .card-body-inner li{margin-bottom:4px;}
+  .card-body-inner b{color:var(--ink); font-weight:600;}
+  .badge{
+    display:inline-block; font-family:'IBM Plex Mono',monospace; font-size:0.68rem;
+    padding:2px 7px; border-radius:5px; margin-right:6px; font-weight:600; letter-spacing:0.03em;
+  }
+  .b-nominal{background:rgba(91,141,239,0.15); color:var(--ddos);}
+  .b-ordinal{background:rgba(232,163,61,0.15); color:var(--warn);}
+  .b-interval{background:rgba(196,120,255,0.15); color:#c478ff;}
+  .b-ratio{background:rgba(61,220,151,0.15); color:var(--accent);}
+
+  table.mini{ border-collapse:collapse; width:100%; margin:10px 0; font-size:0.85rem;}
+  table.mini th, table.mini td{ border:1px solid var(--line); padding:6px 9px; text-align:left;}
+  table.mini th{ background:rgba(255,255,255,0.03); color:var(--ink); font-weight:600; font-size:0.78rem;}
+  table.mini td{color:var(--ink-dim);}
+  .formula{
+    font-family:'IBM Plex Mono',monospace; background:#0a0e14; border:1px solid var(--line);
+    border-radius:8px; padding:12px 14px; color:var(--accent); font-size:0.9rem; margin:10px 0;
+    overflow-x:auto; white-space:pre;
+  }
+
+  /* ---------- flashcards (probability / formulas) ---------- */
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+  @media (max-width:640px){ .grid2{grid-template-columns:1fr;} }
+
+  /* ---------- quiz ---------- */
+  .quiz-top{
+    display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:18px;
+    flex-wrap:wrap;
+  }
+  .quiz-progress{
+    flex:1; min-width:180px; height:8px; background:var(--bg-card); border:1px solid var(--line);
+    border-radius:99px; overflow:hidden;
+  }
+  .quiz-progress-bar{height:100%; background:linear-gradient(90deg,var(--accent),var(--ddos)); width:0%; transition:width .3s;}
+  .quiz-score{font-family:'IBM Plex Mono',monospace; font-size:0.85rem; color:var(--ink-dim); white-space:nowrap;}
+  .quiz-score b{color:var(--accent);}
+
+  .qcard{
+    border:1px solid var(--line); background:var(--bg-card); border-radius:var(--radius);
+    padding:22px; margin-bottom:16px;
+  }
+  .qmeta{display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;}
+  .qmeta span{
+    font-family:'IBM Plex Mono',monospace; font-size:0.68rem; color:var(--ink-faint);
+    border:1px solid var(--line); padding:2px 8px; border-radius:5px;
+  }
+  .qtext{font-size:1.02rem; font-weight:500; margin-bottom:16px; white-space:pre-line;}
+  .qtext .formula{margin:10px 0 0;}
+  .options{display:flex; flex-direction:column; gap:8px;}
+  .opt{
+    text-align:left; border:1px solid var(--line); background:var(--bg-panel);
+    color:var(--ink); padding:12px 14px; border-radius:8px; cursor:pointer;
+    font-family:inherit; font-size:0.92rem; transition:.15s; display:flex; gap:10px; align-items:flex-start;
+  }
+  .opt:hover{border-color:var(--ink-faint);}
+  .opt .k{
+    font-family:'IBM Plex Mono',monospace; color:var(--ink-faint); flex:none; font-size:0.85rem;
+  }
+  .opt.correct{ border-color:var(--accent); background:rgba(61,220,151,0.09); }
+  .opt.correct .k{color:var(--accent);}
+  .opt.wrong{ border-color:var(--crit); background:rgba(226,73,90,0.09); }
+  .opt.wrong .k{color:var(--crit);}
+  .opt.disabled{cursor:default;}
+  .opt.dim{opacity:0.45;}
+
+  .explain{
+    margin-top:14px; padding:12px 14px; border-radius:8px; font-size:0.87rem;
+    background:rgba(255,255,255,0.03); border:1px solid var(--line); color:var(--ink-dim);
+    display:none;
+  }
+  .explain.show{display:block;}
+  .explain b{color:var(--ink);}
+
+  .quiz-nav{display:flex; justify-content:space-between; gap:10px; margin-top:6px;}
+  .btn{
+    font-family:inherit; font-size:0.88rem; font-weight:600; padding:10px 20px; border-radius:8px;
+    border:1px solid var(--line); background:var(--bg-panel); color:var(--ink); cursor:pointer; transition:.15s;
+  }
+  .btn:hover{border-color:var(--ink-faint);}
+  .btn.primary{background:var(--accent); color:#04140d; border-color:var(--accent);}
+  .btn.primary:hover{filter:brightness(1.08);}
+  .btn:disabled{opacity:0.35; cursor:not-allowed;}
+
+  .filter-row{display:flex; gap:8px; margin-bottom:18px; flex-wrap:wrap;}
+  .chip{
+    font-family:'IBM Plex Mono',monospace; font-size:0.75rem; padding:6px 12px; border-radius:99px;
+    border:1px solid var(--line); background:var(--bg-card); color:var(--ink-dim); cursor:pointer; transition:.15s;
+  }
+  .chip.active{background:var(--accent); color:#04140d; border-color:var(--accent); font-weight:600;}
+
+  .result-screen{ text-align:center; padding:40px 20px;}
+  .result-screen .big{font-size:3rem; font-weight:700; font-family:'IBM Plex Mono',monospace; color:var(--accent); margin-bottom:6px;}
+  .result-screen p{color:var(--ink-dim); margin:0 0 24px;}
+
+  /* dataset table view */
+  .ds-table-wrap{overflow-x:auto; border:1px solid var(--line); border-radius:var(--radius); background:var(--bg-card);}
+  table.ds{border-collapse:collapse; width:100%; font-size:0.82rem; white-space:nowrap;}
+  table.ds th{background:rgba(255,255,255,0.04); padding:8px 12px; text-align:left; color:var(--ink); position:sticky; top:0;}
+  table.ds td{padding:7px 12px; border-top:1px solid var(--line); color:var(--ink-dim);}
+  .risk-Critical{color:var(--crit); font-weight:600;}
+  .risk-High{color:var(--warn); font-weight:600;}
+  .risk-Medium{color:#c9a227;}
+  .risk-Low{color:var(--accent);}
+
+  footer{
+    text-align:center; color:var(--ink-faint); font-size:0.78rem; padding:30px 0 10px;
+    font-family:'IBM Plex Mono',monospace;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none !important; transition:none !important;}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="dot"></div>
+  <div>
+    <div class="title">ทบทวนก่อนสอบกลางภาค</div>
+    <div class="sub">4231301 หลักการวิทยาการข้อมูล</div>
+  </div>
+  <nav id="tabnav">
+    <button data-view="home" class="active">หน้าแรก</button>
+    <button data-view="review">ทบทวนเนื้อหา</button>
+    <button data-view="dataset">ชุดข้อมูล</button>
+    <button data-view="quiz">แบบทดสอบ</button>
+  </nav>
+</div>
+
+<div class="wrap">
+
+  <!-- ============ HOME ============ -->
+  <div class="view active" id="view-home">
+    <div class="hero">
+      <div class="eyebrow">สอบกลางภาค — พรุ่งนี้</div>
+      <h1>ทบทวน 5 บทเรียน ก่อนลงสนามสอบ</h1>
+      <p>สรุปเนื้อหาจากสไลด์ทั้ง 5 ครั้ง (Data Science, ประเภทข้อมูล, Dashboard, ความน่าจะเป็น) พร้อมแบบทดสอบแบบเลือกตอบที่อ้างอิงจากชุดข้อมูล Cyber Security 500 records ที่ใช้ตลอดทั้งวิชา</p>
+      <div class="countdown">
+        <div class="cd-item"><b>5</b>บทเรียนที่ต้องทบทวน</div>
+        <div class="cd-item"><b id="qcount-home">—</b>ข้อสอบฝึกทำ</div>
+        <div class="cd-item"><b>500</b>records ในชุดข้อมูลตัวอย่าง</div>
+      </div>
+    </div>
+
+    <div class="sec-title"><span class="tag">MAP</span><h2>เนื้อหาทั้งหมด</h2></div>
+    <div class="grid2" style="margin-bottom:20px;">
+      <div class="card" style="cursor:pointer" onclick="goTo('review','ds1')">
+        <div class="card-head" style="cursor:pointer;"><span class="idx">01</span><span class="ctitle">Intro to Data Science — วงจรวิทยาการข้อมูล</span><span class="chev">›</span></div>
+      </div>
+      <div class="card" onclick="goTo('review','ds2')">
+        <div class="card-head" style="cursor:pointer;"><span class="idx">02</span><span class="ctitle">Types of Data — 4 ระดับการวัดข้อมูล</span><span class="chev">›</span></div>
+      </div>
+      <div class="card" onclick="goTo('review','ds3')">
+        <div class="card-head" style="cursor:pointer;"><span class="idx">03</span><span class="ctitle">Dashboard 1 — สถิติเชิงพรรณนา</span><span class="chev">›</span></div>
+      </div>
+      <div class="card" onclick="goTo('review','ds4')">
+        <div class="card-head" style="cursor:pointer;"><span class="idx">04</span><span class="ctitle">Dashboard 2 — Cleaning & Outliers</span><span class="chev">›</span></div>
+      </div>
+      <div class="card" onclick="goTo('review','ds5')">
+        <div class="card-head" style="cursor:pointer;"><span class="idx">05</span><span class="ctitle">Probability — ความน่าจะเป็นแบบมีเงื่อนไข</span><span class="chev">›</span></div>
+      </div>
+      <div class="card" onclick="showView('dataset')">
+        <div class="card-head" style="cursor:pointer;"><span class="idx">📊</span><span class="ctitle">ดูตารางชุดข้อมูลตัวอย่าง Cyber Security</span><span class="chev">›</span></div>
+      </div>
+    </div>
+
+    <div class="sec-title"><span class="tag">TIP</span><h2>จุดที่ออกสอบบ่อย</h2></div>
+    <div class="card open">
+      <div class="card-body" style="max-height:none;">
+        <div class="card-body-inner" style="padding-top:14px;">
+          <ul>
+            <li><b>4 ระดับการวัดข้อมูล</b> (Nominal / Ordinal / Interval / Ratio) — โจทย์มักให้ตัวแปรมาแล้วถามว่าจัดอยู่ระดับไหน</li>
+            <li><b>Joint probability vs Conditional probability</b> — P(A∩B) ต่างจาก P(A|B) อย่างไร และหารด้วยอะไร</li>
+            <li><b>Missing Value กับ Outlier</b> ต่างกันอย่างไร และแก้ไขด้วยวิธีใด</li>
+            <li><b>Mean / Median / Mode</b> — คำนวณจากตารางข้อมูลจริงได้</li>
+            <li>เลือก <b>กราฟที่เหมาะสม</b> กับประเภทข้อมูล (Bar/Pie สำหรับ categorical, Histogram/Box plot สำหรับ numeric)</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn primary" style="margin-top:22px; width:100%;" onclick="showView('quiz')">เริ่มทำแบบทดสอบ →</button>
+  </div>
+
+  <!-- ============ REVIEW ============ -->
+  <div class="view" id="view-review">
+
+    <div class="sec-title" id="ds1"><span class="tag">01</span><h2>Introduction to Data Science</h2></div>
+
+    <div class="card">
+      <div class="card-head" onclick="toggleCard(this)"><span class="idx">1.1</span><span class="ctitle">Data Science คืออะไร</span><span class="chev">›</span></div>
+      <div class="card-body"><div class="card-body-inner">
+        <p>เป้าหมายของวิทยาการข้อมูล คือการ <b>ปรับปรุงการตัดสินใจ</b> โดยอาศัย insight ที่สกัดได้จากชุดข้อมูลขนาดใหญ่ (large data sets)</p>
+        <p><b>ทำไมต้องมี Data Science?</b></p>
+        <ul>
+          <li>ข้อมูลมีปริมาณมากเกินกว่าจะวิเคราะห์ด้วยมือ (surplus of data)</li>
+          <li>การวิเคราะห์แบบเดิมอาจผิดพลาดเพราะข้อมูลมีปริมาณมหาศาล</li>
+          <li>มนุษย์วิเคราะห์ข้อมูลจำนวนมากในเวลาจำกัดได้ยาก</li>
+          <li>ข้อมูลมาจากหลายแหล่ง หลายรูปแบบ และมักไม่เป็นระเบียบ (chaotic format)</li>
+        </ul>
+      </div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head" onclick="toggleCard(this)"><span class="idx">1.2</span><span class="ctitle">The Data Science Cycle — วงจร 5 ขั้นตอน</span><span class="chev">›</span></div>
+      <div class="card-body"><div class="card-body-inner">
+        <table class="mini">
+          <tr><th>ขั้นตอน</th><th>ความหมาย</th></tr>
+          <tr><td><b>1. Problem Definition</b></td><td>นิยามปัญหาให้ชัดเจน กำหนดเป้าหมายและขอบเขต</td></tr>
+          <tr><td><b>2. Data Collection</b></td><td>กระบวนการเก็บรวบรวมข้อมูลตัวแปรที่สนใจอย่างเป็นระบบ</td></tr>
+          <tr><td><b>3. Data Preparation</b></td><td>แปลงข้อมูลดิบให้อยู่ในรูปแบบที่พร้อมวิเคราะห์</td></tr>
+          <tr><td><b>4. Data Analysis</b></td><td>วิเคราะห์ข้อมูลที่พร้อมใช้ เพื่อหา insight ที่สำคัญ</td></tr>
+          <tr><td><b>5. Data Reporting</b></td><td>นำเสนอผลสรุปจากการวิเคราะห์อย่างมีประสิทธิภาพ</td></tr>
+        </table>
+      </div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head" onclick="toggleCard(this)"><span class="idx">1.3</span><span class="ctitle">Organized vs Unorganized Data</span><span class="chev">›</span></div>
+      <div class="card-body"><div class="card-body-inner">
+        <p><b>Organized data (จัดระเบียบแล้ว):</b> ข้อมูลถูกจัดเป็นแถว/คอลัมน์ แต่ละแถวคือ 1 observation แต่ละคอลัมน์คือคุณลักษณะ (characteristic)</p>
+        <p><b>Unorganized data (ยังไม่จัดระเบียบ):</b> อยู่ในรูปแบบอิสระ เช่น ข้อความหรือสัญญาณเสียง/ภาพดิบ ต้องแปลง (parse) ก่อนจึงจะนำไปวิเคราะห์ได้</p>
+      </div></div>
+    </div>
+
+    <div class="sec-title" id="ds2"><span class="tag">02</span><h2>Types of Data — ประเภทของข้อมูล</h2></div>
+
+    <div class="card">
+      <div class="card-head" onclick="toggleCard(this)"><span class="idx">2.1</span><span class="ctitle">3 การจำแนกข้อมูลพื้นฐาน</span><span class="chev">›</span></div>
+      <div class="card-body"><div class="card-body-inner">
+        <ol style="padding-left:18px; margin:0 0 10px;">
+          <li>Structured vs Unstructured data</li>
+          <li>Quantitative vs Qualitative data</li>
+          <li>The four levels of data (Nominal/Ordinal/Interval/Ratio)</li>
+        </ol>
+        <p><b>Structured (มีโครงสร้าง):</b> จัดเก็บในตาราง แถว/คอลัมน์ รูปแบบตายตัว เช่น ฐานข้อมูลลูกค้า</p>
+        <p><b>Unstructured (ไม่มีโครงสร้าง):</b> ไม่มีรูปแบบตายตัว เช่น ข้อความโพสต์โซเชียลมีเดีย</p>
+        <p><b>Quantitative:</b> อธิบายด้วยตัวเลขและบวก/ลบได้อย่างมีความหมาย (แบ่งเป็น <b>Discrete</b> = นับได้ เช่น จำนวนลูกค้า, กับ <b>Continuous</b> = วัดได้ ค่าต่อเนื่อง เช่น น้ำหนัก ส่วนสูง)</p>
+        <p><b>Qualitative:</b> อธิบายด้วยหมวดหมู่/ภาษาธรรมชาติ บวกกันไม่ได้ เช่น ชื่อร้านกาแฟ</p>
+      </div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head" onclick="toggleCard(this)"><span class="idx">2.2</span><span class="ctitle">⭐ The Four Levels of Data (ออกสอบบ่อยมาก)</span><span class="chev">›</span></div>
+      <div class="card-body"><div class="card-body-inner">
+        <table class="mini">
+          <tr><th>ระดับ</th><th>นิยาม</th><th>ตัวอย่าง</th><th>ทำอะไรได้</th></tr>
+          <tr><td><span class="badge b-nominal">NOMINAL</span></td><td>จัดเป็นหมวดหมู่ ไม่มีลำดับ</td><td>เพศ, สีตา, Attack_Type</td><td>จัดกลุ่ม / นับความถี่เท่านั้น</td></tr>
+          <tr><td><span class="badge b-ordinal">ORDINAL</span></td><td>มีลำดับ แต่ระยะห่างไม่เท่ากัน</td><td>ระดับความพอใจ, Risk_Level</td><td>จัดลำดับได้ บวกลบไม่ได้</td></tr>
+          <tr><td><span class="badge b-interval">INTERVAL</span></td><td>มีลำดับ ระยะห่างเท่ากัน แต่ <b>ไม่มีศูนย์แท้</b></td><td>อุณหภูมิ °C/°F, คะแนน IQ</td><td>บวกลบได้ คูณหารไม่ได้ (0°C ไม่ได้แปลว่าไม่มีความร้อน)</td></tr>
+          <tr><td><span class="badge b-ratio">RATIO</span></td><td>เหมือน Interval แต่ <b>มีศูนย์แท้</b></td><td>ส่วนสูง, อายุ, น้ำหนัก</td><td>บวก ลบ คูณ หารได้ทั้งหมด</td></tr>
+        </table>
+        <p style="margin-top:10px;"><b>เทคนิคจำ:</b> ถ้าคุณสมบัติ "ไม่มีเลย = 0 จริงๆ" (เช่น น้ำหนัก 0 = ไม่มีน้ำหนัก) → Ratio; ถ้า 0 เป็นแค่จุดอ้างอิง (0°C ไม่ใช่ "ไม่มีอุณหภูมิ") → Interval</p>
+      </div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head" onclick="toggleCard(this)"><span class="idx">2.3</span><span class="ctitle">แบบฝึกหัด: จัดประเภทตัวแปรจริงในชุดข้อมูล</span><span class="chev">›</span></div>
+      <div class="card-body"><div class="card-body-inner">
+        <p>จากชุดข้อมูล Cybersecurity_Rawdata (500 records, 5 ตัวแปร):</p>
+        <table class="mini">
+          <tr><th>ตัวแปร</th><th>ความหมาย</th><th>ระดับ</th></tr>
+          <tr><td>ID</td><td>หมายเลขลำดับ</td><td><span class="badge b-ratio">Ratio</span></td></tr>
+          <tr><td>Attack_Type</td><td>ประเภทการโจมตี</td><td><span class="badge b-nominal">Nominal</span></td></tr>
+          <tr><td>Risk_Level</td><td>ระดับความเสี่ยง</td><td><span class="badge b-ordinal">Ordinal</span></td></tr>
+          <tr><td>Server_Temperature_C</td><td>อุณหภูมิเซิร์ฟเวอร์ (°C)</td><td><span class="badge b-interval">Interval</span></td></tr>
+          <tr><td>Failed_Login_Attempts</td><td>จำนวนครั้ง login ไม่สำเร็จ</td><td><span class="badge b-ratio">Ratio</span></td></tr>
+        </table>
+      </div></div>
+    </div>
+
+    <div class="sec-title" id="ds3"><span class="tag">03</span><h2>Dashboard 1 — สถิติเชิงพรรณนา</h2></div>
+
+    <div class="card">
+      <div class="card-head" onclick="toggleCard(this)"><span class="idx">3.1</span><span class="ctitle">Descriptive Statistics คืออะไร</span><span class="chev">›</span></div>
+      <div class="card-body"><div class="card-body-inner">
+        <p>สถิติเชิงพรรณนาสรุปลักษณะสำคัญของชุดข้อมูล <b>โดยไม่สรุปเกินขอบเขตของข้อมูล</b> (ไม่ทำนาย/อนุมานประชากร)</p>
+        <p>แบ่งเป็น 3 กลุ่มหลัก:</p>
+        <ul>
+          <li><b>5.1 Measures of Central Tendency</b> — หาจุดศูนย์กลาง/ค่าทั่วไป: Mean, Median, Mode</li>
+          <li><b>5.2 Measures of Variability (Spread)</b> — การกระจายตัว: Range, Variance, Std Dev, IQR</li>
+          <li><b>5.3 Measures of Frequency Distribution</b> — ความถี่ของค่าต่างๆ ในชุดข้อมูล</li>
+        </ul>
+      </div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head" onclick="toggleCard(this)"><span class="idx">3.2</span><span class="ctitle">ตัวแปรเชิงตัวเลข vs เชิงหมวดหมู่ — ใช้สถิติต่างกัน</span><span class="chev">›</span></div>
+      <div class="card-body"><div class="card-body-inner">
+        <p><b>ตัวแปรเชิงตัวเลข/ปริมาณ (numeric)</b> เช่น Server_Temperature_C, Failed_Login_Attempts → ใช้ Mean, Median, Mode, Std Dev, Variance, Min/Max, Range, Q1/Q3, IQR, Skewness</p>
+        <p><b>ตัวแปรเชิงหมวดหมู่/คุณภาพ (categorical)</b> เช่น Attack_Type, Risk_Level → ใช้ Count และ Percent ของแต่ละหมวดหมู่</p>
+        <table class="mini">
+          <tr><th>Category (Attack_Type)</th><th>Count</th><th>Percent</th></tr>
+          <tr><td>DDoS</td><td>102</td><td>20.4%</td></tr>
+          <tr><td>Ransomware</td><td>102</td><td>20.4%</td></tr>
+          <tr><td>SQL Injection</td><td>97</td><td>19.4%</td></tr>
+          <tr><td>Malware</td><td>95</td><td>19.0%</td></tr>
+          <tr><td>Phishing</td><td>91</td><td>18.2%</td></tr>
+          <tr><td>Unknown</td><td>13</td><td>2.6%</td></tr>
+        </table>
+      </div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head" onclick="toggleCard(this)"><span class="idx">3.3</span><span class="ctitle">Data Visualization & Dashboard Design</span><span class="chev">›</span></div>
+      <div class="card-body"><div class="card-body-inner">
+        <p>การแสดงข้อมูลด้วยภาพช่วยให้สำรวจ/วิเคราะห์ข้อมูลได้ง่ายขึ้น ระบุรูปแบบที่น่าสนใจ ความสัมพันธ์ และสาเหตุได้อย่างมีประสิทธิภาพ</p>
+        <p><b>องค์ประกอบ Dashboard ที่ดี:</b> KPI Cards (ตัวเลขสรุปสำคัญ), Bar Chart, Pie Chart, Histogram, Scatter Plot</p>
+        <p>ตัวอย่าง KPI Cards จากชุดข้อมูล: Total Records, จำนวนประเภทการโจมตี, ค่าเฉลี่ยอุณหภูมิ, ค่าเฉลี่ย Failed Logins, ค่าสูงสุดของแต่ละตัวแปร</p>
+      </div></div>
+    </div>
+
+    <div class="sec-title" id="ds4"><span class="tag">04</span><h2>Dashboard 2 — Data Cleaning & Outliers</h2></div>
+
+    <div class="card">
+      <div class="card-head" onclick="toggleCard(this)"><span class="idx">4.1</span><span class="ctitle">Missing Values ในชุดข้อมูลจริง</span><span class="chev">›</span></div>
+      <div class="card-body"><div class="card-body-inner">
+        <table class="mini">
+          <tr><th>Column</th><th>Missing Values</th></tr>
+          <tr><td>ID</td><td>0</td></tr>
+          <tr><td>Attack_Type</td><td>13</td></tr>
+          <tr><td>Risk_Level</td><td>12</td></tr>
+          <tr><td>Server_Temperature_C</td><td>0</td></tr>
+          <tr><td>Failed_Login_Attempts</td><td>0</td></tr>
+        </table>
+        <p><b>วิธีแก้:</b> Attack_Type ที่หายไป → แทนด้วย "Unknown"; Risk_Level ที่หายไป → แทนด้วย "Medium" (ค่ากลาง)</p>
+      </div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head" onclick="toggleCard(this)"><span class="idx">4.2</span><span class="ctitle">Outlier Detection — ข้อมูลผิดปกติ</span><span class="chev">›</span></div>
+      <div class="card-body"><div class="card-body-inner">
+        <p><b>Server_Temperature_C = 999°C</b> พบ 9 records → เป็นไปไม่ได้ในทางฟิสิกส์ (เซิร์ฟเวอร์ไม่มีทางร้อนขนาดนั้น) → ถือเป็น Outlier</p>
+        <p><b>Failed_Login_Attempts = -5</b> พบ 7 records → จำนวนครั้งติดลบเป็นไปไม่ได้ → ถือเป็น Outlier</p>
+        <p><b>วิธีแก้ไข Outlier:</b> Temperature 999°C → แทนด้วย 35°C (ใกล้เคียงค่าเฉลี่ยจริง); Failed Login -5 → แทนด้วย 0</p>
+      </div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head" onclick="toggleCard(this)"><span class="idx">4.3</span><span class="ctitle">Mean / Median / Mode — ก่อนและหลังตัด Outlier</span><span class="chev">›</span></div>
+      <div class="card-body"><div class="card-body-inner">
+        <table class="mini">
+          <tr><th></th><th>Server_Temperature_C</th><th>Failed_Login_Attempts</th></tr>
+          <tr><td>Mean</td><td>≈ 52.51 (มี outlier)</td><td>≈ 14.79</td></tr>
+          <tr><td>Median</td><td>36</td><td>14</td></tr>
+          <tr><td>Mode</td><td>39</td><td>14</td></tr>
+        </table>
+        <p><b>ผลกระทบของ Outlier ต่อ Mean:</b> Mean ก่อนตัด = 52.51°C, หลังตัด = 35.16°C</p>
+        <div class="formula">% เปลี่ยนแปลง = (Mean ก่อน - Mean หลัง) / Mean ก่อน × 100
+= (52.51 - 35.16) / 52.51 × 100 ≈ 33.04%</div>
+        <p style="margin-top:8px;">💡 <b>ข้อสังเกต:</b> Median แทบไม่ขยับเพราะ Median ทนทานต่อ Outlier มากกว่า Mean</p>
+      </div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head" onclick="toggleCard(this)"><span class="idx">4.4</span><span class="ctitle">เลือกกราฟให้เหมาะกับตัวแปร</span><span class="chev">›</span></div>
+      <div class="card-body"><div class="card-body-inner">
+        <table class="mini">
+          <tr><th>ตัวแปร</th><th>กราฟที่เหมาะสม</th></tr>
+          <tr><td>Attack_Type (Nominal)</td><td>Bar Chart / Pie Chart</td></tr>
+          <tr><td>Risk_Level (Ordinal)</td><td>Bar Chart</td></tr>
+          <tr><td>Server_Temperature_C (Interval)</td><td>Histogram / Box Plot</td></tr>
+          <tr><td>Failed_Login_Attempts (Ratio)</td><td>Histogram / Box Plot</td></tr>
+        </table>
+        <p style="margin-top:8px;">หลักการ: <b>ข้อมูลหมวดหมู่</b> → Bar/Pie (เปรียบเทียบจำนวน/สัดส่วน) &nbsp;|&nbsp; <b>ข้อมูลตัวเลขต่อเนื่อง</b> → Histogram/Box Plot (ดูการกระจายตัว)</p>
+      </div></div>
+    </div>
+
+    <div class="sec-title" id="ds5"><span class="tag">05</span><h2>Probability — ความน่าจะเป็น</h2></div>
+
+    <div class="card">
+      <div class="card-head" onclick="toggleCard(this)"><span class="idx">5.1</span><span class="ctitle">นิยามพื้นฐานของความน่าจะเป็น</span><span class="chev">›</span></div>
+      <div class="card-body"><div class="card-body-inner">
+        <p>ความน่าจะเป็น (Probability) คือโอกาสที่เหตุการณ์หนึ่งจะเกิดขึ้น เมื่อทำการทดลองซ้ำๆ ค่าอยู่ระหว่าง 0 ถึง 1 เสมอ</p>
+        <div class="formula">P(A) = n(A) / n(S)</div>
+        <p>n(A) = จำนวนเหตุการณ์ที่สนใจ, n(S) = จำนวนเหตุการณ์ทั้งหมดในปริภูมิตัวอย่าง</p>
+        <p><b>คุณสมบัติสำคัญ:</b></p>
+        <ul>
+          <li>ถ้า A และ B เกิดร่วมกันไม่ได้ (mutually exclusive): P(A หรือ B) = P(A) + P(B)</li>
+          <li>ถ้า A กับ B เกิดร่วมกันได้: P(A หรือ B) = P(A) + P(B) − P(A∩B)</li>
+          <li>ผลรวมความน่าจะเป็นย่อยทั้งหมดในปริภูมิตัวอย่าง = 1</li>
+        </ul>
+      </div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head" onclick="toggleCard(this)"><span class="idx">5.2</span><span class="ctitle">⭐ Joint Probability — ความน่าจะเป็นร่วม</span><span class="chev">›</span></div>
+      <div class="card-body"><div class="card-body-inner">
+        <p>โอกาสที่ 2 เหตุการณ์ขึ้นไปจะเกิด<b>พร้อมกัน</b> เขียนแทนด้วย P(A ∩ B)</p>
+        <div class="formula">P(DDoS ∩ Critical) = 27/500 = 0.054 = 5.4%
+(พบ DDoS และ Critical เกิดพร้อมกัน 27 รายการ จากทั้งหมด 500)</div>
+      </div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head" onclick="toggleCard(this)"><span class="idx">5.3</span><span class="ctitle">⭐⭐ Conditional Probability — ความน่าจะเป็นแบบมีเงื่อนไข</span><span class="chev">›</span></div>
+      <div class="card-body"><div class="card-body-inner">
+        <p>โอกาสที่เหตุการณ์หนึ่งจะเกิด <b>เมื่อรู้ว่าอีกเหตุการณ์หนึ่งเกิดขึ้นแล้ว</b></p>
+        <div class="formula">P(A | B) = P(A ∩ B) / P(B)</div>
+        <p>อ่านว่า "ความน่าจะเป็นของ A เมื่อกำหนดให้ B เกิดขึ้นแล้ว" — <b>ตัวหารคือกลุ่มของ B เท่านั้น</b> ไม่ใช่ทั้งหมด 500</p>
+        <p><b>ตัวอย่างที่ต้องแยกให้ออก:</b></p>
+        <table class="mini">
+          <tr><th>โจทย์</th><th>สูตร</th><th>คำตอบ</th></tr>
+          <tr><td>P(DDoS | Critical) — ในกลุ่ม Critical มี DDoS เท่าไหร่</td><td>27 / 116</td><td>23.3%</td></tr>
+          <tr><td>P(Critical | DDoS) — ในกลุ่ม DDoS มี Critical เท่าไหร่</td><td>27 / 102</td><td>26.5%</td></tr>
+        </table>
+        <p style="margin-top:10px; color:var(--warn);">⚠️ <b>จุดที่ผิดบ่อยที่สุด:</b> P(A|B) ≠ P(B|A) — สลับตัวหารผิดจะได้คำตอบผิดทันที ต้องดูว่า "เงื่อนไข" (หลัง | ) คือกลุ่มไหน แล้วหารด้วยผลรวมของกลุ่มนั้น</p>
+      </div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head" onclick="toggleCard(this)"><span class="idx">5.4</span><span class="ctitle">ตารางไขว้อ้างอิง Attack_Type × Risk_Level</span><span class="chev">›</span></div>
+      <div class="card-body"><div class="card-body-inner">
+        <p>ใช้ตารางนี้เป็นฐานคำนวณโจทย์ทั้งหมดในบทนี้ (จากข้อมูล 500 records)</p>
+        <div class="ds-table-wrap" style="margin-top:8px;">
+        <table class="ds" style="white-space:normal;">
+          <tr><th>Attack Type</th><th>Critical</th><th>High</th><th>Low</th><th>Medium</th><th>รวม</th></tr>
+          <tr><td>DDoS</td><td>27</td><td>23</td><td>23</td><td>29</td><td><b>102</b></td></tr>
+          <tr><td>Malware</td><td>25</td><td>25</td><td>25</td><td>20</td><td><b>95</b></td></tr>
+          <tr><td>Phishing</td><td>18</td><td>27</td><td>21</td><td>25</td><td><b>91</b></td></tr>
+          <tr><td>Ransomware</td><td>23</td><td>24</td><td>29</td><td>26</td><td><b>102</b></td></tr>
+          <tr><td>SQL Injection</td><td>20</td><td>22</td><td>25</td><td>30</td><td><b>97</b></td></tr>
+          <tr><td>Unknown</td><td>3</td><td>2</td><td>3</td><td>5</td><td><b>13</b></td></tr>
+          <tr><td><b>รวม</b></td><td><b>116</b></td><td><b>123</b></td><td><b>126</b></td><td><b>135</b></td><td><b>500</b></td></tr>
+        </table>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head" onclick="toggleCard(this)"><span class="idx">5.5</span><span class="ctitle">แบบฝึกหัดเฉลย (สรุปสูตรจากใบงาน)</span><span class="chev">›</span></div>
+      <div class="card-body"><div class="card-body-inner">
+        <ul>
+          <li>P(High หรือ Critical) = (123+116)/500 = 47.8%</li>
+          <li>P(Phishing ∩ High) = 27/500 = 5.4%</li>
+          <li>P(Medium | SQL Injection) = 30/97 = 30.9%</li>
+          <li>P(SQL Injection | Medium) = 30/135 = 22.2%</li>
+          <li>ข้อ 3 กับ 4 <b>ไม่เหมือนกัน</b> เพราะข้อ 3 หารด้วยกลุ่ม SQL Injection ส่วนข้อ 4 หารด้วยกลุ่ม Medium</li>
+        </ul>
+        <p style="margin-top:8px;"><b>เรื่อง Correlation ≠ Causation:</b> แม้ P(Critical | อุณหภูมิ≥40°C)=28.8% จะสูงกว่า P(Critical | อุณหภูมิ&lt;40°C)=21.2% แต่ยังสรุปเหตุ-ผลไม่ได้ เพราะข้อมูลเป็นการสังเกต ไม่ใช่การทดลองแบบควบคุมตัวแปร</p>
+      </div></div>
+    </div>
+
+  </div>
+
+  <!-- ============ DATASET ============ -->
+  <div class="view" id="view-dataset">
+    <div class="sec-title"><span class="tag">DATASET</span><h2>Cybersecurity_Rawdata (ตัวอย่าง)</h2></div>
+    <p style="color:var(--ink-dim); font-size:0.9rem; margin-top:-8px;">ชุดข้อมูลนี้มี 500 records และ 5 ตัวแปร ใช้เป็นฐานคำนวณตลอดวิชา (ตัวอย่างด้านล่างคือแถวตัวอย่างจากสไลด์)</p>
+    <div class="ds-table-wrap">
+      <table class="ds">
+        <thead><tr><th>ID</th><th>Attack_Type</th><th>Risk_Level</th><th>Server_Temperature_C</th><th>Failed_Login_Attempts</th></tr></thead>
+        <tbody id="ds-body"></tbody>
+      </table>
+    </div>
+
+    <div class="sec-title"><span class="tag">SUMMARY</span><h2>สรุปสถิติทั้งชุดข้อมูล</h2></div>
+    <div class="grid2">
+      <div class="card open"><div class="card-body" style="max-height:none;"><div class="card-body-inner" style="padding-top:14px;">
+        <b>Attack_Type (Nominal) — Count/Percent</b>
+        <table class="mini" style="margin-top:8px;">
+          <tr><td>DDoS</td><td>102 (20.4%)</td></tr>
+          <tr><td>Ransomware</td><td>102 (20.4%)</td></tr>
+          <tr><td>SQL Injection</td><td>97 (19.4%)</td></tr>
+          <tr><td>Malware</td><td>95 (19.0%)</td></tr>
+          <tr><td>Phishing</td><td>91 (18.2%)</td></tr>
+          <tr><td>Unknown</td><td>13 (2.6%)</td></tr>
+        </table>
+      </div></div></div>
+      <div class="card open"><div class="card-body" style="max-height:none;"><div class="card-body-inner" style="padding-top:14px;">
+        <b>Risk_Level (Ordinal) — Count/Percent</b>
+        <table class="mini" style="margin-top:8px;">
+          <tr><td>Low</td><td>126 (25.2%)</td></tr>
+          <tr><td>High</td><td>123 (24.6%)</td></tr>
+          <tr><td>Medium</td><td>123 (24.6%) *</td></tr>
+          <tr><td>Critical</td><td>116 (23.2%)</td></tr>
+          <tr><td>Unknown/missing</td><td>12 (2.4%)</td></tr>
+        </table>
+        <p style="font-size:0.78rem; margin-top:6px;">* หลังแทนค่า missing ด้วย "Medium"</p>
+      </div></div></div>
+    </div>
+
+    <div class="sec-title"><span class="tag">STATS</span><h2>ตัวเลขสำคัญ (Numeric variables)</h2></div>
+    <table class="mini">
+      <tr><th></th><th>Server_Temperature_C</th><th>Failed_Login_Attempts</th></tr>
+      <tr><td>Mean (มี outlier)</td><td>≈ 52.51°C</td><td>≈ 14.79</td></tr>
+      <tr><td>Mean (ตัด outlier แล้ว)</td><td>≈ 35.16°C</td><td>—</td></tr>
+      <tr><td>Median</td><td>36</td><td>14</td></tr>
+      <tr><td>Mode</td><td>39</td><td>14</td></tr>
+      <tr><td>Outlier ที่พบ</td><td>999°C × 9 records</td><td>-5 × 7 records</td></tr>
+    </table>
+  </div>
+
+  <!-- ============ QUIZ ============ -->
+  <div class="view" id="view-quiz">
+    <div id="quiz-setup">
+      <div class="sec-title"><span class="tag">QUIZ</span><h2>เลือกหมวดที่จะฝึกทำ</h2></div>
+      <div class="filter-row" id="topic-filters"></div>
+      <div class="card" style="padding:18px;">
+        <p style="margin:0 0 14px; color:var(--ink-dim); font-size:0.9rem;">เลือกหมวดด้านบน (เลือกได้หลายหมวด) แล้วกดเริ่มทำแบบทดสอบ ระบบจะสุ่มลำดับคำถามให้ทุกครั้ง</p>
+        <button class="btn primary" onclick="startQuiz()" style="width:100%;">เริ่มทำแบบทดสอบ (<span id="qcount-setup">0</span> ข้อ)</button>
+      </div>
+    </div>
+
+    <div id="quiz-play" style="display:none;">
+      <div class="quiz-top">
+        <div class="quiz-progress"><div class="quiz-progress-bar" id="progress-bar"></div></div>
+        <div class="quiz-score">ข้อ <b id="q-current">1</b>/<span id="q-total">0</span> &nbsp;·&nbsp; ถูก <b id="q-correct">0</b></div>
+      </div>
+      <div id="qcard-holder"></div>
+    </div>
+
+    <div id="quiz-result" style="display:none;">
+      <div class="result-screen">
+        <div class="big" id="result-score">0/0</div>
+        <p id="result-msg">สรุปผลการทำแบบทดสอบ</p>
+        <button class="btn primary" onclick="backToSetup()">ทำแบบทดสอบใหม่</button>
+      </div>
+      <div id="result-review"></div>
+    </div>
+  </div>
+
+</div>
+
+<footer>ทบทวนก่อนสอบ — จัดทำจากสไลด์การสอนวิชา 4231301 หลักการวิทยาการข้อมูล</footer>
+
+<script>
+/* ============ NAVIGATION ============ */
+function showView(name){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+name).classList.add('active');
+  document.querySelectorAll('#tabnav button').forEach(b=>b.classList.toggle('active', b.dataset.view===name));
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+document.querySelectorAll('#tabnav button').forEach(b=>{
+  b.addEventListener('click', ()=>showView(b.dataset.view));
+});
+function goTo(view, anchorId){
+  showView(view);
+  setTimeout(()=>{
+    const el = document.getElementById(anchorId);
+    if(el){ el.scrollIntoView({behavior:'smooth', block:'start'}); }
+  }, 60);
+}
+
+/* ============ ACCORDION ============ */
+function toggleCard(headEl){
+  const card = headEl.closest('.card');
+  const body = card.querySelector('.card-body');
+  const wasOpen = card.classList.contains('open');
+  // close siblings in same section for tidiness? keep independent, just toggle this one
+  card.classList.toggle('open');
+  if(!wasOpen){
+    body.style.maxHeight = body.scrollHeight + 40 + 'px';
+  } else {
+    body.style.maxHeight = 0;
+  }
+}
+
+/* ============ DATASET SAMPLE ROWS ============ */
+const sampleRows = [
+  [1,'Phishing','Low',33,7],
+  [2,'Malware','Medium',28,21],
+  [3,'SQL Injection','Low',43,13],
+  [4,'DDoS','Critical',999,15],
+  [5,'Ransomware','High',31,-5],
+  [6,'DDoS','Critical',38,9],
+  [7,'Unknown','Medium',36,14],
+  [8,'Malware','High',41,22],
+  [9,'SQL Injection','Medium',30,30],
+  [10,'Phishing','High',45,25],
+];
+const dsBody = document.getElementById('ds-body');
+sampleRows.forEach(r=>{
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td>${r[0]}</td><td>${r[1]}</td><td class="risk-${r[2]}">${r[2]}</td><td>${r[3]===999?'999 ⚠️':r[3]}</td><td>${r[4]<0?r[4]+' ⚠️':r[4]}</td>`;
+  dsBody.appendChild(tr);
+});
+
+/* ============ QUIZ DATA ============ */
+const QUESTIONS = [
+  // --- Data Science intro ---
+  {topic:'ds', q:'เป้าหมายหลักของ Data Science คืออะไร?',
+   opts:['เก็บข้อมูลให้ได้มากที่สุด','ปรับปรุงการตัดสินใจโดยอาศัย insight จากข้อมูล','ลบข้อมูลที่ไม่จำเป็นออกทั้งหมด','เขียนโปรแกรมให้เร็วขึ้น'],
+   correct:1, explain:'เป้าหมายของ Data Science คือการปรับปรุงการตัดสินใจ (improve decision making) โดยอาศัย insight ที่สกัดจากชุดข้อมูลขนาดใหญ่'},
+  {topic:'ds', q:'ขั้นตอนใดของ Data Science Cycle ที่ต้องทำ "ก่อน" การเก็บข้อมูล (Data Collection)?',
+   opts:['Data Analysis','Data Reporting','Problem Definition','Data Preparation'],
+   correct:2, explain:'ต้องนิยามปัญหา (Problem Definition) ให้ชัดเจนก่อน เพื่อกำหนดเป้าหมายและขอบเขต จากนั้นจึงเก็บข้อมูล'},
+  {topic:'ds', q:'ข้อมูลแบบใดจัดเป็น "Organized data"?',
+   opts:['ข้อความโพสต์บนโซเชียลมีเดีย','ไฟล์เสียงดิบ','ข้อมูลที่จัดเรียงเป็นแถว/คอลัมน์ แต่ละแถวคือ 1 observation','รูปภาพที่ยังไม่ผ่านการประมวลผล'],
+   correct:2, explain:'Organized (structured) data ถูกจัดเป็นโครงสร้างแถว/คอลัมน์ โดยแถวแทน observation และคอลัมน์แทนคุณลักษณะ'},
+
+  // --- Types of data ---
+  {topic:'types', q:'ตัวแปร "Attack_Type" (เช่น DDoS, Phishing, Malware) จัดอยู่ในข้อมูลระดับใด?',
+   opts:['Nominal','Ordinal','Interval','Ratio'],
+   correct:0, explain:'Attack_Type เป็นการจัดหมวดหมู่โดยไม่มีลำดับ (DDoS ไม่ได้ "มากกว่าหรือน้อยกว่า" Phishing) จึงเป็น Nominal'},
+  {topic:'types', q:'ตัวแปร "Risk_Level" (Low, Medium, High, Critical) จัดอยู่ในข้อมูลระดับใด?',
+   opts:['Nominal','Ordinal','Interval','Ratio'],
+   correct:1, explain:'Risk_Level มีลำดับชัดเจน (Low < Medium < High < Critical) แต่ระยะห่างระหว่างระดับไม่เท่ากันเชิงปริมาณ จึงเป็น Ordinal'},
+  {topic:'types', q:'ทำไม "Server_Temperature_C" (องศาเซลเซียส) จึงเป็น Interval ไม่ใช่ Ratio?',
+   opts:['เพราะเป็นตัวเลขทศนิยม','เพราะ 0°C ไม่ได้แปลว่า "ไม่มีอุณหภูมิ" จึงไม่มีศูนย์แท้','เพราะวัดได้เฉพาะจำนวนเต็ม','เพราะไม่สามารถบวกลบได้'],
+   correct:1, explain:'มาตราอุณหภูมิ °C มีระยะห่างเท่ากัน แต่ 0°C เป็นเพียงจุดอ้างอิง ไม่ใช่ "การไม่มีอุณหภูมิเลย" จึงไม่มีศูนย์แท้ ทำให้เป็น Interval ไม่ใช่ Ratio'},
+  {topic:'types', q:'"Failed_Login_Attempts" (จำนวนครั้ง login ไม่สำเร็จ) จัดเป็นข้อมูลระดับใด?',
+   opts:['Nominal','Ordinal','Interval','Ratio'],
+   correct:3, explain:'เป็นจำนวนนับที่มีศูนย์แท้ (0 ครั้ง = ไม่มีการ login ผิดพลาดเลยจริงๆ) และบวกลบคูณหารได้อย่างมีความหมาย จึงเป็น Ratio'},
+  {topic:'types', q:'ข้อใดคือความแตกต่างหลักระหว่าง Quantitative และ Qualitative data?',
+   opts:['Quantitative ต้องเป็นจำนวนเต็มเท่านั้น','Quantitative อธิบายด้วยตัวเลขและบวกกันได้อย่างมีความหมาย ส่วน Qualitative อธิบายด้วยหมวดหมู่/ภาษา','Qualitative มีค่ามากกว่า Quantitative เสมอ','ไม่มีความแตกต่าง ใช้แทนกันได้'],
+   correct:1, explain:'Quantitative data อธิบายด้วยตัวเลขและดำเนินการทางคณิตศาสตร์ได้อย่างมีความหมาย (เช่น บวกได้) ส่วน Qualitative ใช้หมวดหมู่หรือภาษาธรรมชาติอธิบาย'},
+  {topic:'types', q:'"จำนวนลูกค้าเฉลี่ยต่อเดือน" ของร้านกาแฟ เป็นข้อมูลประเภทใด?',
+   opts:['Qualitative — เพราะเป็นเรื่องของร้านค้า','Quantitative — เพราะบวกรวมเป็นยอดทั้งปีได้อย่างมีความหมาย','Nominal — เพราะเป็นชื่อร้าน','ไม่สามารถระบุได้'],
+   correct:1, explain:'จำนวนลูกค้าเฉลี่ยต่อเดือนสามารถนำมาบวกรวมเป็นยอดทั้งปีได้อย่างมีความหมาย จึงเป็น Quantitative data'},
+
+  // --- Dashboard 1 ---
+  {topic:'dash1', q:'สถิติเชิงพรรณนา (Descriptive Statistics) มีจุดประสงค์อะไร?',
+   opts:['ทำนายอนาคตของข้อมูล','สรุปลักษณะสำคัญของชุดข้อมูลโดยไม่สรุปเกินขอบเขตของข้อมูล','ลบข้อมูลที่ผิดพลาดออก','สร้างแบบจำลอง Machine Learning'],
+   correct:1, explain:'Descriptive Statistics สรุปลักษณะของชุดข้อมูลที่มีอยู่ โดยไม่อนุมานหรือทำนายเกินกว่าข้อมูลที่สังเกตได้'},
+  {topic:'dash1', q:'ตัวแปร Attack_Type (categorical) ควรใช้สถิติแบบใดในการสรุป?',
+   opts:['Mean และ Standard Deviation','Count และ Percent ของแต่ละหมวดหมู่','Median และ IQR','Skewness เท่านั้น'],
+   correct:1, explain:'ตัวแปรเชิงหมวดหมู่ใช้ Count (จำนวน) และ Percent (สัดส่วน) ในการสรุป ไม่ใช่ Mean/SD ซึ่งใช้กับตัวแปรเชิงตัวเลข'},
+  {topic:'dash1', q:'Measures of Variability (การกระจายตัว) ประกอบด้วยค่าใดบ้าง?',
+   opts:['Mean, Median, Mode','Range, Variance, Standard Deviation, IQR','Count, Percent','Nominal, Ordinal'],
+   correct:1, explain:'Measures of Variability อธิบายว่าข้อมูลกระจายตัวออกจากศูนย์กลางมากน้อยเพียงใด ได้แก่ Range, Variance, Std Dev, IQR'},
+  {topic:'dash1', q:'จากข้อมูล Attack_Type ประเภทใดพบมากที่สุด (เท่ากัน)?',
+   opts:['SQL Injection และ Malware','DDoS และ Ransomware (102 ครั้งเท่ากัน)','Phishing และ Unknown','Malware เพียงประเภทเดียว'],
+   correct:1, explain:'จากตารางความถี่ DDoS และ Ransomware มีจำนวนเท่ากันที่ 102 ครั้ง ซึ่งมากที่สุดในชุดข้อมูล'},
+
+  // --- Dashboard 2 (cleaning/outliers) ---
+  {topic:'dash2', q:'Missing Value ต่างจาก Outlier อย่างไร?',
+   opts:['เหมือนกันทุกประการ','Missing Value คือข้อมูลที่ไม่มีค่าบันทึกไว้เลย ส่วน Outlier คือค่าที่มีอยู่แต่ผิดปกติจากช่วงที่เป็นไปได้','Missing Value พบเฉพาะตัวแปรตัวเลข','Outlier พบเฉพาะตัวแปรหมวดหมู่'],
+   correct:1, explain:'Missing Value คือค่าที่ไม่มีการบันทึก (ว่างเปล่า) ส่วน Outlier คือค่าที่มีอยู่จริงในข้อมูลแต่ผิดปกติหรือเป็นไปไม่ได้ เช่น 999°C'},
+  {topic:'dash2', q:'ทำไม Server_Temperature_C = 999°C จึงถือเป็น Outlier?',
+   opts:['เพราะเป็นตัวเลขที่มากเกินไปโดยไม่มีเหตุผลทางฟิสิกส์ที่เป็นไปได้สำหรับเซิร์ฟเวอร์','เพราะเป็นเลขคี่','เพราะมากกว่า 100','เพราะไม่ใช่จำนวนเต็ม'],
+   correct:0, explain:'999°C เป็นอุณหภูมิที่เป็นไปไม่ได้สำหรับเซิร์ฟเวอร์จริง จึงถือเป็นค่าผิดปกติ (Outlier) ที่ต้องแก้ไขก่อนวิเคราะห์'},
+  {topic:'dash2', q:'วิธีแก้ไข Missing Value ในคอลัมน์ Attack_Type คือข้อใด?',
+   opts:['ลบทั้งแถวออกทันที','แทนด้วยค่า "Unknown"','แทนด้วย 0','ไม่ต้องแก้ไข ปล่อยว่างไว้'],
+   correct:1, explain:'ตามสไลด์ Attack_Type ที่หายไปถูกแทนด้วยหมวดหมู่ "Unknown" เพื่อให้สามารถวิเคราะห์ต่อได้โดยไม่เสียข้อมูลแถวอื่น'},
+  {topic:'dash2', q:'Mean ของ Server_Temperature_C ก่อนตัด Outlier คือ 52.51°C หลังตัดออกเหลือ 35.16°C เปอร์เซ็นต์การเปลี่ยนแปลงประมาณเท่าใด?',
+   opts:['≈ 10%','≈ 33%','≈ 50%','≈ 90%'],
+   correct:1, explain:'(52.51-35.16)/52.51×100 ≈ 33.04% แสดงให้เห็นว่า Outlier ส่งผลกระทบต่อ Mean ได้มาก'},
+  {topic:'dash2', q:'เหตุใด Median จึงแทบไม่เปลี่ยนแปลงหลังตัด Outlier ออก ต่างจาก Mean?',
+   opts:['Median คำนวณผิดพลาดบ่อยกว่า','Median คือค่ากึ่งกลางที่เรียงลำดับแล้ว จึงไม่ถูกดึงโดยค่าสุดขั้ว (extreme value) เหมือน Mean','Median ใช้ได้เฉพาะข้อมูล Nominal','Median ต้องคำนวณจากทุกค่าเหมือน Mean'],
+   correct:1, explain:'Median พิจารณาตำแหน่งกึ่งกลางของข้อมูลที่เรียงลำดับแล้ว จึงทนทาน (robust) ต่อค่าผิดปกติมากกว่า Mean ซึ่งคำนวณจากผลรวมของทุกค่า'},
+  {topic:'dash2', q:'กราฟชนิดใดเหมาะสมที่สุดสำหรับตัวแปร Server_Temperature_C (Interval, ต่อเนื่อง)?',
+   opts:['Pie Chart','Bar Chart แบบหมวดหมู่','Histogram หรือ Box Plot','ตารางข้อความล้วน'],
+   correct:2, explain:'ตัวแปรตัวเลขต่อเนื่องใช้ Histogram หรือ Box Plot เพื่อแสดงการกระจายตัวของค่า ส่วน Bar/Pie เหมาะกับข้อมูลหมวดหมู่'},
+  {topic:'dash2', q:'Dashboard หนึ่งหน้าที่ดีตามที่กำหนดในบทเรียน ควรประกอบด้วยอะไรบ้าง?',
+   opts:['มีแค่ตารางข้อมูลดิบ','KPI Cards, Bar Chart, Pie Chart, Histogram, Scatter Plot','มีแค่กราฟเดียวที่สวยที่สุด','ข้อความอธิบายอย่างเดียวไม่มีกราฟ'],
+   correct:1, explain:'ตามที่กำหนดในบทเรียน Dashboard ควรมี KPI Cards, Bar Chart, Pie Chart, Histogram และ Scatter Plot เพื่อให้เห็นภาพรวมและรายละเอียดของข้อมูล'},
+
+  // --- Probability ---
+  {topic:'prob', q:'สูตรพื้นฐานของความน่าจะเป็นคือข้อใด?',
+   opts:['P(A) = n(S) / n(A)','P(A) = n(A) / n(S)','P(A) = n(A) × n(S)','P(A) = n(A) − n(S)'],
+   correct:1, explain:'P(A) = n(A)/n(S) โดย n(A) คือจำนวนเหตุการณ์ที่สนใจ และ n(S) คือจำนวนเหตุการณ์ทั้งหมดในปริภูมิตัวอย่าง'},
+  {topic:'prob', q:'ค่าความน่าจะเป็นของเหตุการณ์ใดๆ ต้องอยู่ในช่วงใดเสมอ?',
+   opts:['-1 ถึง 1','0 ถึง 1','0 ถึง 100','ไม่จำกัดช่วง'],
+   correct:1, explain:'ความน่าจะเป็นของเหตุการณ์ใดๆ ต้องมีค่าอยู่ระหว่าง 0 ถึง 1 เสมอ (0 = ไม่เกิดขึ้นแน่นอน, 1 = เกิดขึ้นแน่นอน)'},
+  {topic:'prob', q:'จากตารางไขว้ Attack_Type × Risk_Level: P(DDoS ∩ Critical) คำนวณอย่างไร (DDoS∩Critical=27, รวมทั้งหมด=500)?',
+   opts:['27/102','27/116','27/500','116/500'],
+   correct:2, explain:'Joint probability คำนวณจากจำนวนที่เกิดร่วมกันหารด้วยผลรวมทั้งหมด: P(DDoS∩Critical) = 27/500 = 5.4%'},
+  {topic:'prob', q:'สูตร Conditional Probability P(A|B) คือข้อใด?',
+   opts:['P(A|B) = P(A) × P(B)','P(A|B) = P(A∩B) / P(B)','P(A|B) = P(B) / P(A∩B)','P(A|B) = P(A) + P(B)'],
+   correct:1, explain:'P(A|B) = P(A∩B)/P(B) — ความน่าจะเป็นของ A เมื่อกำหนดให้ B เกิดขึ้นแล้ว โดยหารด้วยความน่าจะเป็น (หรือจำนวน) ของเงื่อนไข B เท่านั้น'},
+  {topic:'prob', q:'จากตารางไขว้ ต้องการหา P(DDoS | Critical) — ในกลุ่มที่เป็น Critical (รวม 116) มี DDoS อยู่ 27 — คำตอบคือ?',
+   opts:['27/500 = 5.4%','27/102 = 26.5%','27/116 = 23.3%','116/27 = 429.6%'],
+   correct:2, explain:'P(DDoS|Critical) ต้องหารด้วยผลรวมของกลุ่ม Critical (ตัวหลัง | ) คือ 116 ไม่ใช่ 500 หรือ 102: 27/116 = 23.3%'},
+  {topic:'prob', q:'จากตารางไขว้ ต้องการหา P(Critical | DDoS) — ในกลุ่ม DDoS (รวม 102) มี Critical อยู่ 27 — คำตอบคือ?',
+   opts:['27/116 = 23.3%','27/102 = 26.5%','27/500 = 5.4%','102/27 = 377.8%'],
+   correct:1, explain:'P(Critical|DDoS) หารด้วยผลรวมของกลุ่ม DDoS (เงื่อนไข) คือ 102: 27/102 = 26.5% สังเกตว่าค่านี้ต่างจาก P(DDoS|Critical) ที่ 23.3%'},
+  {topic:'prob', q:'เหตุใด P(A|B) จึงมักไม่เท่ากับ P(B|A)?',
+   opts:['เพราะเป็นสูตรเดียวกันเป๊ะ ต้องเท่ากันเสมอ','เพราะตัวหารต่างกัน — P(A|B) หารด้วยขนาดกลุ่ม B ส่วน P(B|A) หารด้วยขนาดกลุ่ม A ซึ่งมักมีขนาดต่างกัน','เพราะ A และ B ไม่มีความสัมพันธ์กัน','เพราะเป็นความผิดพลาดในการคำนวณเสมอ'],
+   correct:1, explain:'ตัวหารของ P(A|B) คือขนาดกลุ่ม B ในขณะที่ P(B|A) หารด้วยขนาดกลุ่ม A ถ้าสองกลุ่มนี้มีขนาดต่างกัน ผลลัพธ์ก็จะต่างกันตามไปด้วย'},
+  {topic:'prob', q:'P(High หรือ Critical) จากข้อมูล 500 records (High=123, Critical=116, ไม่ overlap กัน) มีค่าเท่าใด?',
+   opts:['123/500 = 24.6%','116/500 = 23.2%','(123+116)/500 = 47.8%','123×116/500'],
+   correct:2, explain:'เนื่องจาก High และ Critical เกิดร่วมกันไม่ได้ (mutually exclusive — เป็นคนละระดับความเสี่ยง) จึงบวกความน่าจะเป็นกันได้โดยตรง: (123+116)/500 = 47.8%'},
+  {topic:'prob', q:'ถ้าพบว่า P(Critical | อุณหภูมิ≥40°C) = 28.8% สูงกว่า P(Critical | อุณหภูมิ<40°C) = 21.2% สรุปได้หรือไม่ว่าอุณหภูมิสูง "เป็นสาเหตุ" ของ Critical?',
+   opts:['สรุปได้ทันที เพราะตัวเลขต่างกันชัดเจน','ยังสรุปเหตุ-ผลไม่ได้ เพราะข้อมูลเป็นการสังเกต ไม่ใช่การทดลองแบบควบคุมตัวแปร','สรุปได้ เพราะใช้สูตร conditional probability ถูกต้องแล้ว','ไม่เกี่ยวข้องกันเลย'],
+   correct:1, explain:'แม้สัดส่วนจะต่างกัน แต่ข้อมูลเป็นข้อมูลเชิงสังเกต (observational) ไม่ใช่การทดลองที่ควบคุมตัวแปรแทรกซ้อน จึงยังไม่สามารถสรุปความเป็นเหตุเป็นผล (causation) ได้ — เป็นได้แค่ correlation'},
+];
+
+/* ============ QUIZ STATE ============ */
+const topics = [
+  {key:'all', label:'ทั้งหมด'},
+  {key:'ds', label:'Intro DS'},
+  {key:'types', label:'Types of Data'},
+  {key:'dash1', label:'Dashboard 1'},
+  {key:'dash2', label:'Dashboard 2'},
+  {key:'prob', label:'Probability'},
+];
+let activeTopics = new Set(['all']);
+let quizQuestions = [];
+let currentIdx = 0;
+let correctCount = 0;
+let answered = false;
+let userAnswers = [];
+
+const filterRow = document.getElementById('topic-filters');
+topics.forEach(t=>{
+  const chip = document.createElement('button');
+  chip.className = 'chip' + (t.key==='all' ? ' active' : '');
+  chip.textContent = t.label;
+  chip.dataset.key = t.key;
+  chip.onclick = ()=>{
+    if(t.key==='all'){
+      activeTopics = new Set(['all']);
+    } else {
+      activeTopics.delete('all');
+      if(activeTopics.has(t.key)) activeTopics.delete(t.key); else activeTopics.add(t.key);
+      if(activeTopics.size===0) activeTopics = new Set(['all']);
+    }
+    document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('active', activeTopics.has(c.dataset.key)));
+    updateSetupCount();
+  };
+  filterRow.appendChild(chip);
+});
+
+function filteredQuestions(){
+  if(activeTopics.has('all')) return QUESTIONS.slice();
+  return QUESTIONS.filter(q=>activeTopics.has(q.topic));
+}
+function updateSetupCount(){
+  const n = filteredQuestions().length;
+  document.getElementById('qcount-setup').textContent = n;
+}
+updateSetupCount();
+document.getElementById('qcount-home').textContent = QUESTIONS.length;
+
+function shuffle(arr){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+
+function startQuiz(){
+  quizQuestions = shuffle(filteredQuestions());
+  if(quizQuestions.length===0){ return; }
+  currentIdx = 0; correctCount = 0; userAnswers = [];
+  document.getElementById('quiz-setup').style.display='none';
+  document.getElementById('quiz-result').style.display='none';
+  document.getElementById('quiz-play').style.display='block';
+  document.getElementById('q-total').textContent = quizQuestions.length;
+  renderQuestion();
+}
+
+const topicLabel = {ds:'Intro DS', types:'Types of Data', dash1:'Dashboard 1', dash2:'Dashboard 2', prob:'Probability'};
+
+function renderQuestion(){
+  answered = false;
+  const q = quizQuestions[currentIdx];
+  document.getElementById('q-current').textContent = currentIdx+1;
+  document.getElementById('q-correct').textContent = correctCount;
+  document.getElementById('progress-bar').style.width = ((currentIdx)/quizQuestions.length*100)+'%';
+
+  const optOrder = shuffle(q.opts.map((o,i)=>({text:o, isCorrect:i===q.correct})));
+
+  const holder = document.getElementById('qcard-holder');
+  holder.innerHTML = `
+    <div class="qcard">
+      <div class="qmeta"><span>${topicLabel[q.topic]}</span><span>ข้อ ${currentIdx+1}/${quizQuestions.length}</span></div>
+      <div class="qtext">${q.q}</div>
+      <div class="options" id="opts"></div>
+      <div class="explain" id="explain"></div>
+      <div class="quiz-nav">
+        <button class="btn" onclick="backToSetup()">ออกจากแบบทดสอบ</button>
+        <button class="btn primary" id="next-btn" disabled onclick="nextQuestion()">${currentIdx===quizQuestions.length-1?'ดูผลลัพธ์':'ข้อถัดไป →'}</button>
+      </div>
+    </div>
+  `;
+  const optsEl = document.getElementById('opts');
+  const letters = ['ก','ข','ค','ง'];
+  optOrder.forEach((o,i)=>{
+    const btn = document.createElement('button');
+    btn.className = 'opt';
+    btn.dataset.correct = o.isCorrect ? '1' : '0';
+    btn.innerHTML = `<span class="k">${letters[i]}</span><span>${o.text}</span>`;
+    btn.onclick = ()=>selectAnswer(btn, o.isCorrect, q.explain);
+    optsEl.appendChild(btn);
+  });
+}
+
+function selectAnswer(btn, isCorrect, explain){
+  if(answered) return;
+  answered = true;
+  const allOpts = document.querySelectorAll('#opts .opt');
+  allOpts.forEach(o=>{
+    o.classList.add('disabled');
+    o.onclick = null;
+    if(o.dataset.correct === '1'){
+      o.classList.add('correct');
+    } else if(o === btn){
+      o.classList.add('wrong');
+    } else {
+      o.classList.add('dim');
+    }
+  });
+  if(isCorrect) correctCount++;
+
+  document.getElementById('q-correct').textContent = correctCount;
+  const exp = document.getElementById('explain');
+  exp.innerHTML = `<b>${isCorrect ? '✅ ถูกต้อง' : '❌ ยังไม่ถูก'}</b> — ${explain}`;
+  exp.classList.add('show');
+  document.getElementById('next-btn').disabled = false;
+
+  userAnswers.push({q: quizQuestions[currentIdx], correct:isCorrect});
+}
+
+function nextQuestion(){
+  currentIdx++;
+  if(currentIdx >= quizQuestions.length){
+    showResult();
+  } else {
+    renderQuestion();
+  }
+}
+
+function showResult(){
+  document.getElementById('quiz-play').style.display='none';
+  document.getElementById('quiz-result').style.display='block';
+  document.getElementById('progress-bar').style.width='100%';
+  document.getElementById('result-score').textContent = correctCount+'/'+quizQuestions.length;
+  const pct = Math.round(correctCount/quizQuestions.length*100);
+  let msg = '';
+  if(pct>=85) msg = 'ยอดเยี่ยม! พร้อมสำหรับสอบกลางภาคแล้ว 🎯';
+  else if(pct>=65) msg = 'ดีแล้ว แต่ลองทบทวนข้อที่พลาดอีกครั้งก่อนสอบ';
+  else msg = 'ควรกลับไปทบทวนเนื้อหาเพิ่มเติมในหน้า "ทบทวนเนื้อหา" ก่อนสอบ';
+  document.getElementById('result-msg').textContent = `ทำถูก ${correctCount} จาก ${quizQuestions.length} ข้อ (${pct}%) — ${msg}`;
+
+  const reviewEl = document.getElementById('result-review');
+  const wrongOnes = userAnswers.filter(a=>!a.correct);
+  if(wrongOnes.length===0){
+    reviewEl.innerHTML = '';
+  } else {
+    reviewEl.innerHTML = '<div class="sec-title"><span class="tag">REVIEW</span><h2>ข้อที่ควรทบทวนเพิ่ม</h2></div>' +
+      wrongOnes.map(a=>`
+        <div class="card open">
+          <div class="card-body" style="max-height:none;"><div class="card-body-inner" style="padding-top:14px;">
+            <p><b>${a.q.q}</b></p>
+            <p>✅ คำตอบที่ถูก: ${a.q.opts[a.q.correct]}</p>
+            <p style="margin:0;">${a.q.explain}</p>
+          </div></div>
+        </div>
+      `).join('');
+  }
+}
+
+function backToSetup(){
+  document.getElementById('quiz-play').style.display='none';
+  document.getElementById('quiz-result').style.display='none';
+  document.getElementById('quiz-setup').style.display='block';
+}
+</script>
+</body>
+</html>
